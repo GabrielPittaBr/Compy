@@ -41,7 +41,7 @@ Versão de 14/11/2026. Revisar sempre que um dado novo entrar no app.
 
 - **Google Sign-In e Google Play** (contas do próprio usuário).
 - **OpenStreetMap Foundation**: IP, User-Agent `br.com.compy.app` e área do mapa ao baixar os tiles.
-- **Google Fonts**: IP ao baixar a fonte do app.
+- **Google Fonts**: IP ao baixar a fonte do app, até a v1.1.0. Nas versões seguintes a fonte vem dentro do app.
 
 ## Documentos ligados
 
