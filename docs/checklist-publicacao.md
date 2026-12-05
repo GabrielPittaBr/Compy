@@ -230,12 +230,22 @@ nem pré-lançamento. Até a v0.1.0 o arquivo levava a versão no nome
 v1.0.0 o nome é sempre o mesmo, e o link continua valendo enquanto quatro
 regras forem seguidas a cada versão:
 
-1. **O asset se chama `compy-release.apk`**, sem a versão no nome.
+1. **O asset se chama `compy-release.apk`**, sem a versão no nome. Depois da
+   v1.1.0 ele passa a ser o APK de **arm64**, que roda em praticamente todo
+   celular atual, e vai acompanhado do `compy-release-armeabi-v7a.apk`, para
+   celulares antigos de 32 bits (se o Android disser que o app não é
+   compatível, é esse que serve).
 2. **A release sai como _latest_**, sem `--prerelease` nem `--draft`.
 3. **O build number sobe** (`version: X.Y.Z+N` no `pubspec.yaml`, que o Gradle
    usa como `versionCode`). O Android recusa instalar por cima um APK com
    `versionCode` menor ou igual ao instalado. A v0.1.0 foi o `+1`, a v1.0.0 o
    `+2`, a v1.0.1 o `+3`, a v1.0.2 o `+4`, a v1.0.3 o `+5` e a v1.1.0 é o `+6`.
+   Com `--split-per-abi`, o Flutter soma 1000 vezes o código da arquitetura ao
+   build number: o APK de arm64 sai com `versionCode` 2000 + N e o de 32 bits
+   com 1000 + N. Por isso a primeira versão separada atualiza por cima da
+   v1.1.0 (`6`) sem problema, mas daí em diante **todo build sai separado**:
+   um APK único com `+N` teria `versionCode` menor que o instalado e o Android
+   recusaria a atualização.
 4. **A chave é a mesma da versão anterior.** Desde a v1.0.1 é o
    `compy-release-v2.jks` do [item 0](#0-assinatura-de-release)
    (SHA-1 `92:33:…:3B:B8`); a v0.1.0 e a v1.0.0 usaram o `compy-release.jks`
@@ -243,15 +253,27 @@ regras forem seguidas a cada versão:
    APK assinado com outra chave não atualiza o app instalado; o Android exige
    desinstalar antes, e o usuário perde a sessão.
 
+**Por que um APK por arquitetura.** Até a v1.1.0 o APK levava o código nativo
+de três arquiteturas (arm64, armeabi-v7a e x86_64, esta só de emulador), e cada
+celular usa uma só. Dos 66 MB da v1.1.0, cerca de 62 MB eram essas três cópias
+das bibliotecas nativas. Separado, cada APK leva só a sua, e o x86_64 nem é
+gerado: no teste de 05/12/2026 o de arm64 saiu com 24,8 MB e o de 32 bits com
+23,0 MB, os dois com `versionCode` 2006 e 1006 e a chave do item 0. Na Play Store isso não é preciso: o AAB já entrega a cada celular só a
+parte dele.
+
 O ritual, a partir de `main` já com o merge de `develop`:
 
 ```bash
-flutter build apk --release
-apksigner verify --print-certs build/app/outputs/flutter-apk/app-release.apk  # SHA-1 do item 0
-cp build/app/outputs/flutter-apk/app-release.apk compy-release.apk
+flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64
+apksigner verify --print-certs build/app/outputs/flutter-apk/app-arm64-v8a-release.apk  # SHA-1 do item 0
+cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk compy-release.apk
+cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk compy-release-armeabi-v7a.apk
 git tag -a vX.Y.Z -m "Compy vX.Y.Z" && git push origin vX.Y.Z
-gh release create vX.Y.Z compy-release.apk --title "Compy vX.Y.Z" --notes-file <notas.md>
+gh release create vX.Y.Z compy-release.apk compy-release-armeabi-v7a.apk --title "Compy vX.Y.Z" --notes-file <notas.md>
 ```
+
+Nas notas da versão e no README, citar o `compy-release-armeabi-v7a.apk` para
+quem tiver celular antigo.
 
 ---
 

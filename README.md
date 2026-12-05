@@ -117,7 +117,7 @@ Suspender ou excluir sempre pede um motivo, que fica registrado. Essas ações m
 | Mapa | **flutter_map 7** + **OpenStreetMap** | Mapa e pins sem nenhuma chave de API |
 | Localização | **geolocator** | Raio real dos eventos próximos |
 | Fotos | **image_picker**, **crop_your_image**, **image** | Escolha, recorte e redução da foto para um JPEG de 512 px, sem os metadados de localização |
-| Interface | **google_fonts**, **cached_network_image**, **url_launcher** | Tipografia, imagens de rede com cache e atalho para ligar para os locais |
+| Interface | **Inter** embutida, **cached_network_image**, **url_launcher** | Tipografia sem download, imagens de rede com cache e atalho para ligar para os locais |
 | Painel | **Flutter Web** + **Firebase Hosting** | Painel administrativo |
 
 ---

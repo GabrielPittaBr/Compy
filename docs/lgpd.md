@@ -39,6 +39,7 @@ Functions. Os documentos de governança estão em [`docs/lgpd/`](lgpd/).
 | 5.12 Segurança e incidentes | Feito; imposição do App Check fica para depois da Play | `docs/lgpd/politica-de-seguranca.md`, `plano-de-incidentes.md` |
 | 5.13 Proteções de 16–17 (nível Essencial) | Feito: chat só com amigos, localização desligada por padrão | `canTalk` em `firestore.rules` |
 | 5.14 OSM, logs e fotos antigas | Feito | `lib/shared/widgets/osm_map.dart`, `lib/main.dart`, `functions/src/avatar_cleanup.ts` |
+| 5.14 Fonte sem Google Fonts | Feito em 05/12/2026; vale para as versões depois da v1.1.0 | `assets/fonts/`, `pubspec.yaml` |
 | Seção 7 — documentos | Feito | `docs/lgpd/` |
 
 Ficaram de fora, por decisão: esconder o perfil de 16–17 da busca (nível
@@ -165,7 +166,7 @@ Política.
 | Registros administrativos (admin, alvo, motivo, status) | `adminOperations` | Ninguém pelo cliente | Auditoria de suspensões e exclusões | Ficam, **sem prazo definido** |
 | Posição do GPS | Só na memória do app (`userPositionProvider`) | Ninguém | Ordenar eventos próximos | Não é gravada |
 | IP, User-Agent e área do mapa vista | Servidores de tiles da OSMF | OSMF | Desenhar o mapa | Fora do nosso controle |
-| IP para baixar fontes | Google Fonts (`google_fonts` baixa em tempo de execução) | Google | Tipografia | Fora do nosso controle |
+| IP para baixar fontes | Google Fonts, só até a v1.1.0 (`google_fonts` baixava em tempo de execução; depois, a fonte vem dentro do app) | Google | Tipografia | Fora do nosso controle |
 | Atestado de integridade do aparelho | App Check / Play Integrity | Google | Antiabuso | Token de até 7 dias |
 
 Nenhum dado é **sensível** no sentido do art. 5º, II, porque esportes
@@ -521,9 +522,11 @@ está na seção 5.1.
     essa atribuição é obrigação da licença ODbL. O `flutter_map` tem o
     `RichAttributionWidget` para isso;
   - citar a OSMF na política.
-- **`google_fonts`** baixa as fontes do Google em tempo de execução, o que
-  envia o IP do usuário. Empacotar as fontes nos assets resolve e ainda
-  funciona offline.
+- ~~**`google_fonts`** baixa as fontes do Google em tempo de execução, o que
+  envia o IP do usuário.~~ Resolvido em 05/12/2026: a Inter vem dentro do app
+  (`assets/fonts/`) e o pacote saiu. Vale a partir da primeira versão
+  publicada depois da v1.1.0; ao publicá-la, tirar o Google Fonts da política
+  (`site/privacidade.html`) e do registro de operações.
 - **Backup do Android:** o `AndroidManifest.xml` não define
   `android:allowBackup`, que por padrão é `true`, então o cache local do
   Firestore pode ir para o backup do Google Drive do usuário. Avaliar

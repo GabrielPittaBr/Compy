@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import 'app_colors.dart';
 
-/// Estilos tipográficos centralizados (Inter — Google Fonts).
+/// Estilos tipográficos centralizados (Inter, embutida em `assets/fonts/`).
 abstract final class AppTextStyles {
   static TextTheme buildTextTheme() {
-    final base = GoogleFonts.interTextTheme();
+    // Mesma base que o `GoogleFonts.interTextTheme()` usava, agora com a
+    // família do pubspec: cada peso usa o arquivo certo, sem negrito sintético.
+    final base = ThemeData.light().textTheme.apply(fontFamily: 'Inter');
     return base.copyWith(
       displayLarge: base.displayLarge?.copyWith(color: AppColors.onSurface),
       headlineLarge: base.headlineLarge?.copyWith(
