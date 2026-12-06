@@ -497,7 +497,21 @@ abstract final class AppStrings {
   static const String authErrorInvalidCredential =
       'E-mail ou senha incorretos.';
   static const String authErrorEmailAlreadyInUse =
-      'Este e-mail já está cadastrado.';
+      'Este e-mail já está cadastrado. Volte e entre com ele, ou use '
+      '"Esqueci minha senha".';
+  static const String authErrorTooManyRequests =
+      'Muitas tentativas. Tente de novo em alguns minutos.';
+  static const String authCreateAccountWithEmail = 'Criar conta com este e-mail';
+  static const String authForgotPassword = 'Esqueci minha senha';
+  static String authResetConfirm(String email) =>
+      'Enviar um link para $email?';
+  static const String authResetAskEmail =
+      'Informe o e-mail da sua conta para receber o link.';
+  static const String authResetSend = 'Enviar';
+  static const String authResetSent =
+      'Se houver uma conta com este e-mail, enviamos um link para criar uma '
+      'senha nova. Confira também o spam. Se você entrou com o Google, use '
+      'Entrar com Google.';
   static const String authErrorRequiresRecentLogin =
       'Por segurança, entre novamente para concluir a exclusão da conta.';
 

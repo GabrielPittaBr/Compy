@@ -62,6 +62,8 @@ class _FakeAuthRepository implements AuthRepository {
 
   @override
   Future<AuthUser> signInWithGoogle() => throw UnimplementedError();
+  @override
+  Future<void> sendPasswordResetEmail(String email) => throw UnimplementedError();
 
   @override
   Future<bool> isUsernameAvailable(String username, {String? forUid}) =>

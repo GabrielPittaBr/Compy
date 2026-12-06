@@ -84,6 +84,20 @@ class AuthController extends AsyncNotifier<AuthUser?> {
     );
   }
 
+  /// Envia o link de redefinição de senha. Não mexe no estado: o login segue
+  /// como estava, e a tela mostra o resultado.
+  ///
+  /// `user-not-found` (só aparece com a proteção contra enumeração de e-mail
+  /// desligada) conta como enviado, para a tela nunca revelar se a conta
+  /// existe.
+  Future<void> sendPasswordResetEmail(String email) async {
+    try {
+      await _repo.sendPasswordResetEmail(email);
+    } on FirebaseAuthException catch (e) {
+      if (e.code != 'user-not-found') rethrow;
+    }
+  }
+
   /// Cadastro manual, com a foto de perfil opcional e o aceite dos Termos.
   /// A idade é conferida antes de a conta existir: abaixo de 16 anos, nada é
   /// criado.
@@ -224,6 +238,14 @@ final authControllerProvider =
 // Helper: converte erro do Firebase em mensagem PT-BR
 // ─────────────────────────────────────────────────────────────────────────────
 
+/// `true` quando o login por e-mail falhou por e-mail ou senha. Com a
+/// proteção contra enumeração de e-mail o Firebase não diz qual dos dois, e
+/// o login oferece criar a conta e redefinir a senha (#38).
+bool isInvalidCredentialError(Object error) =>
+    error is FirebaseAuthException &&
+    const <String>{'user-not-found', 'wrong-password', 'invalid-credential'}
+        .contains(error.code);
+
 String firebaseAuthErrorMessage(Object error) {
   if (error is UnderageException) {
     return AppStrings.ageUnderMinimum;
@@ -254,9 +276,11 @@ String firebaseAuthErrorMessage(Object error) {
       case 'user-not-found':
       case 'wrong-password':
       case 'invalid-credential':
-        return 'E-mail ou senha incorretos.';
+        return AppStrings.authErrorInvalidCredential;
       case 'email-already-in-use':
-        return 'Este e-mail já está cadastrado.';
+        return AppStrings.authErrorEmailAlreadyInUse;
+      case 'too-many-requests':
+        return AppStrings.authErrorTooManyRequests;
       case 'weak-password':
         return 'A senha precisa ter ao menos 6 caracteres.';
       case 'invalid-email':
