@@ -14,6 +14,7 @@ import '../../../../shared/models/sport.dart';
 import '../../../../shared/models/sport_place.dart';
 import '../../../../shared/widgets/custom_sport_marker.dart';
 import '../../../chat/presentation/widgets/share_place_sheet.dart';
+import '../../../events/presentation/pages/create_event_page.dart';
 import '../../domain/repositories/places_repository.dart';
 import '../../domain/usecases/filter_map_places.dart';
 import '../providers/maps_providers.dart';
@@ -298,7 +299,8 @@ class _MapsPageState extends ConsumerState<MapsPage> {
                   if (selectedPlace.status != PlaceStatus.active) return;
                   final placeId = selectedPlace.id;
                   ref.read(selectedPlaceProvider.notifier).state = null;
-                  context.go(AppRoutes.create, extra: placeId);
+                  context.go(AppRoutes.create,
+                      extra: CreateEventPlaceRequest(placeId));
                 },
                 onShare: () {
                   if (selectedPlace.status == PlaceStatus.active) {
