@@ -3,8 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:mvp_compy/core/constants/app_strings.dart';
 import 'package:mvp_compy/core/providers/clock_providers.dart';
+import 'package:mvp_compy/core/routes/app_router.dart';
+import 'package:mvp_compy/core/utils/duration_format.dart';
 import 'package:mvp_compy/features/auth/domain/entities/auth_user.dart';
 import 'package:mvp_compy/features/auth/presentation/providers/auth_providers.dart';
 import 'package:mvp_compy/features/events/domain/repositories/events_repository.dart';
@@ -65,6 +68,22 @@ class _OfflineEventsRepository implements EventsRepository {
   }) async {
     createCalled = true;
     throw const EventCreationOfflineException();
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _CreatingEventsRepository implements EventsRepository {
+  int created = 0;
+
+  @override
+  Future<Event> createEvent(
+    Event draft, {
+    required SportPlace selectedPlace,
+  }) async {
+    created++;
+    return draft;
   }
 
   @override
@@ -136,7 +155,158 @@ List<Override> _overrides(DateTime Function() clock, EventsRepository repo) =>
       createEventProvider.overrideWithValue(CreateEvent(repo)),
     ];
 
+String _text(WidgetTester tester, String hint) =>
+    tester.widget<TextField>(_field(hint).first).controller!.text;
+
+/// Réplica enxuta do shell do app: abas Eventos e Criar como
+/// [StatefulShellBranch] (o State da aba Criar sobrevive à troca) e um
+/// atalho que faz o mesmo que "Criar evento" no pin do mapa.
+Widget _appComAbas(List<Override> overrides, {required String inicio}) {
+  final router = GoRouter(
+    initialLocation: inicio,
+    routes: <RouteBase>[
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, shell) => Scaffold(
+          body: shell,
+          bottomNavigationBar: Row(
+            children: <Widget>[
+              TextButton(
+                onPressed: () => shell.goBranch(0),
+                child: const Text('aba Eventos'),
+              ),
+              TextButton(
+                onPressed: () => shell.goBranch(1),
+                child: const Text('aba Criar'),
+              ),
+              TextButton(
+                onPressed: () => context.go(AppRoutes.create,
+                    extra: CreateEventPlaceRequest(_place.id)),
+                child: const Text('mapa: criar aqui'),
+              ),
+            ],
+          ),
+        ),
+        branches: <StatefulShellBranch>[
+          StatefulShellBranch(routes: <RouteBase>[
+            GoRoute(
+              path: AppRoutes.events,
+              builder: (_, __) => const Text('Lista de eventos'),
+            ),
+          ]),
+          StatefulShellBranch(routes: <RouteBase>[
+            GoRoute(
+              path: AppRoutes.create,
+              builder: (_, state) => CreateEventPage(
+                  placeRequest: state.extra as CreateEventPlaceRequest?),
+            ),
+          ]),
+        ],
+      ),
+    ],
+  );
+  addTearDown(router.dispose);
+  return ProviderScope(
+    overrides: <Override>[
+      ...overrides,
+      placeByIdProvider.overrideWith((ref, id) async =>
+          const PlaceLookupResult(place: _place, isFromCache: false)),
+    ],
+    child: MaterialApp.router(routerConfig: router),
+  );
+}
+
+Future<void> _criar(WidgetTester tester) async {
+  final submitButton = find.widgetWithText(FilledButton, 'Criar evento');
+  await tester.ensureVisible(submitButton);
+  await tester.tap(submitButton);
+  await tester.pumpAndSettle();
+}
+
 void main() {
+  testWidgets('depois de criar, a aba Criar volta vazia, com 1h e sem envio',
+      (tester) async {
+    final repository = _CreatingEventsRepository();
+    await tester.pumpWidget(_appComAbas(
+      _overrides(() => _agora, repository),
+      inicio: AppRoutes.create,
+    ));
+    await tester.pumpAndSettle();
+
+    await _preencher(tester);
+    await _criar(tester);
+    expect(repository.created, 1);
+    expect(find.text('Lista de eventos'), findsOneWidget);
+
+    await tester.tap(find.text('aba Criar'));
+    await tester.pumpAndSettle();
+
+    for (final hint in <String>[
+      AppStrings.eventTitleHint,
+      AppStrings.eventSelectLocation,
+      AppStrings.eventSelectSport,
+      AppStrings.eventDate,
+      AppStrings.eventTime,
+      AppStrings.eventSkillLevel,
+      AppStrings.eventParticipantsNumber,
+      AppStrings.eventDescriptionHint,
+    ]) {
+      expect(_text(tester, hint), isEmpty, reason: '$hint deveria estar limpo');
+    }
+    expect(_text(tester, AppStrings.eventDuration),
+        DurationFormat.short(Event.defaultDurationMinutes));
+    final submitButton = find.widgetWithText(FilledButton, 'Criar evento');
+    await tester.ensureVisible(submitButton);
+    expect(tester.widget<FilledButton>(submitButton).onPressed, isNull);
+  });
+
+  testWidgets('sair da aba no meio do preenchimento preserva os dados',
+      (tester) async {
+    final repository = _CreatingEventsRepository();
+    await tester.pumpWidget(_appComAbas(
+      _overrides(() => _agora, repository),
+      inicio: AppRoutes.create,
+    ));
+    await tester.pumpAndSettle();
+
+    await _preencher(tester);
+    await tester.tap(find.text('aba Eventos'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('aba Criar'));
+    await tester.pumpAndSettle();
+
+    expect(_text(tester, AppStrings.eventTitleHint), 'Meu evento');
+    expect(_text(tester, AppStrings.eventSelectLocation),
+        'Quadra Central — Taquara');
+    expect(_text(tester, AppStrings.eventParticipantsNumber), '4');
+    expect(repository.created, 0);
+  });
+
+  testWidgets('depois de criar, o mapa no mesmo local preenche o local de novo',
+      (tester) async {
+    final repository = _CreatingEventsRepository();
+    await tester.pumpWidget(_appComAbas(
+      _overrides(() => _agora, repository),
+      inicio: AppRoutes.events,
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('mapa: criar aqui'));
+    await tester.pumpAndSettle();
+    expect(_text(tester, AppStrings.eventSelectLocation),
+        'Quadra Central — Taquara');
+
+    await _preencher(tester);
+    await _criar(tester);
+    expect(repository.created, 1);
+
+    // Mesmo local de antes: o id não muda, mas o pedido é outro.
+    await tester.tap(find.text('mapa: criar aqui'));
+    await tester.pumpAndSettle();
+    expect(_text(tester, AppStrings.eventSelectLocation),
+        'Quadra Central — Taquara');
+    expect(_text(tester, AppStrings.eventTitleHint), isEmpty);
+  });
+
   testWidgets('offline preserva os valores do formulário e do local',
       (tester) async {
     final offlineRepository = _OfflineEventsRepository();

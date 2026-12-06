@@ -35,14 +35,26 @@ import '../widgets/event_form_field.dart';
 /// informação selecionada, pois ele determina quais esportes estão
 /// disponíveis (pins curados pela equipe — ver [SportPlace]).
 class CreateEventPage extends ConsumerStatefulWidget {
-  const CreateEventPage({this.initialPlaceId, super.key});
+  const CreateEventPage({this.placeRequest, super.key});
 
-  /// Local já escolhido no mapa (id de [SportPlace]) — pula o primeiro
-  /// passo do formulário. Nulo quando a tela é aberta pela aba "Criar".
-  final String? initialPlaceId;
+  /// Local já escolhido no mapa — pula o primeiro passo do formulário.
+  /// Nulo quando a tela é aberta pela aba "Criar".
+  final CreateEventPlaceRequest? placeRequest;
 
   @override
   ConsumerState<CreateEventPage> createState() => _CreateEventPageState();
+}
+
+/// Pedido do mapa para abrir o formulário num local (o `extra` da rota).
+///
+/// Cada toque em "Criar evento" no mapa cria um pedido novo, e a classe não
+/// tem `==` próprio de propósito: o GoRouter só reconstrói a aba Criar quando
+/// o `extra` muda, então com o id puro escolher de novo o mesmo local seria
+/// ignorado — por exemplo, logo depois de criar um evento nele.
+class CreateEventPlaceRequest {
+  CreateEventPlaceRequest(this.placeId);
+
+  final String placeId;
 }
 
 class _CreateEventPageState extends ConsumerState<CreateEventPage> {
@@ -101,7 +113,7 @@ class _CreateEventPageState extends ConsumerState<CreateEventPage> {
     // O nº de participantes habilita/desabilita o botão "Criar evento";
     // sem isso o _canSubmit() só seria reavaliado nos setState dos pickers.
     _participantsCtrl.addListener(_onTypedFieldChanged);
-    final placeId = widget.initialPlaceId;
+    final placeId = widget.placeRequest?.placeId;
     if (placeId != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _resolveInitialPlace(placeId);
@@ -115,10 +127,11 @@ class _CreateEventPageState extends ConsumerState<CreateEventPage> {
     // A aba "Criar" é um branch do shell: o State sobrevive à navegação,
     // então chegar de novo pelo mapa reconstrói o widget sem passar pelo
     // initState. Sem isto, o segundo local escolhido no mapa seria
-    // ignorado.
-    if (oldWidget.initialPlaceId != widget.initialPlaceId &&
-        widget.initialPlaceId != null) {
-      _resolveInitialPlace(widget.initialPlaceId!);
+    // ignorado. Compara o pedido, não o id: o mesmo local pedido de novo
+    // também preenche.
+    final request = widget.placeRequest;
+    if (request != null && request != oldWidget.placeRequest) {
+      _resolveInitialPlace(request.placeId);
     }
   }
 
@@ -150,7 +163,7 @@ class _CreateEventPageState extends ConsumerState<CreateEventPage> {
 
   void _retryPlacesLoad() {
     ref.invalidate(placesProvider);
-    final placeId = widget.initialPlaceId;
+    final placeId = widget.placeRequest?.placeId;
     if (placeId != null && _location == null) {
       ref.invalidate(placeByIdProvider(placeId));
       _resolveInitialPlace(placeId);
@@ -222,7 +235,7 @@ class _CreateEventPageState extends ConsumerState<CreateEventPage> {
                   message: _placeMessage ??
                       'Não foi possível carregar os locais. Verifique a conexão.',
                   onRetry: placesAsync.hasError ||
-                          (widget.initialPlaceId != null && _location == null)
+                          (widget.placeRequest != null && _location == null)
                       ? _retryPlacesLoad
                       : null,
                 ),
@@ -578,6 +591,34 @@ class _CreateEventPageState extends ConsumerState<CreateEventPage> {
     }
   }
 
+  /// Volta o formulário ao estado inicial depois de criar. A aba Criar
+  /// mantém o State vivo (quem sai no meio do preenchimento não perde nada),
+  /// e sem isto o mesmo evento podia ser criado de novo com um toque.
+  void _resetForm() {
+    setState(() {
+      for (final ctrl in <TextEditingController>[
+        _titleCtrl,
+        _locationCtrl,
+        _sportCtrl,
+        _dateCtrl,
+        _timeCtrl,
+        _skillCtrl,
+        _participantsCtrl,
+        _descriptionCtrl,
+      ]) {
+        ctrl.clear();
+      }
+      _location = null;
+      _sport = null;
+      _skill = null;
+      _date = null;
+      _time = null;
+      _durationMinutes = Event.defaultDurationMinutes;
+      _durationCtrl.text = DurationFormat.short(_durationMinutes);
+      _placeMessage = null;
+    });
+  }
+
   /// Garante a inicial maiúscula mesmo em teclado físico, onde o
   /// [TextCapitalization] do campo não tem efeito.
   String _capitalizeFirst(String input) {
@@ -641,6 +682,7 @@ class _CreateEventPageState extends ConsumerState<CreateEventPage> {
       // mim" (e em "Participando", já que o criador ocupa uma vaga).
       invalidateEventLists(ref);
       if (!mounted) return;
+      _resetForm();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Evento criado!'),
