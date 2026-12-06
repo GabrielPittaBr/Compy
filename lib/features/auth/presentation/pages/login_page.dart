@@ -39,6 +39,24 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
 
+  /// E-mail e senha do último login recusado por credencial. O aviso com
+  /// "Criar conta" e "Esqueci minha senha" fica enquanto os campos não mudam.
+  (String, String)? _failedLogin;
+
+  @override
+  void initState() {
+    super.initState();
+    _emailController.addListener(_dropStaleLoginError);
+    _passwordController.addListener(_dropStaleLoginError);
+  }
+
+  void _dropStaleLoginError() {
+    if (_failedLogin != null &&
+        _failedLogin != (_emailController.text, _passwordController.text)) {
+      setState(() => _failedLogin = null);
+    }
+  }
+
   @override
   void dispose() {
     _pageController.dispose();
@@ -54,6 +72,11 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     ref.listen(authControllerProvider, (_, next) {
       next.whenOrNull(
         error: (e, _) {
+          if (_showEmailForm && isInvalidCredentialError(e)) {
+            setState(() => _failedLogin =
+                (_emailController.text, _passwordController.text));
+            return;
+          }
           final msg = firebaseAuthErrorMessage(e);
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -133,6 +156,16 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                               passwordController: _passwordController,
                               isLoading: isLoading,
                               onSubmit: _submitEmailLogin,
+                              onForgotPassword: _forgotPassword,
+                              notice: _failedLogin == null
+                                  ? null
+                                  : _CredentialErrorNotice(
+                                      onCreateAccount: () => context.push(
+                                        AppRoutes.signup,
+                                        extra: _emailController.text.trim(),
+                                      ),
+                                      onForgotPassword: _forgotPassword,
+                                    ),
                             )
                           : const SizedBox.shrink(),
                     ),
@@ -183,6 +216,36 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           email: _emailController.text.trim(),
           password: _passwordController.text,
         );
+  }
+
+  /// Com um e-mail válido no campo só confirma; sem, pede o e-mail. A
+  /// mensagem final é a mesma exista a conta ou não.
+  Future<void> _forgotPassword() async {
+    final String typed = _emailController.text.trim();
+    final String? email = await showDialog<String>(
+      context: context,
+      builder: (_) => _ResetPasswordDialog(
+        email: _validateEmail(typed) == null ? typed : null,
+      ),
+    );
+    if (email == null || !mounted) return;
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(authControllerProvider.notifier).sendPasswordResetEmail(email);
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(AppStrings.authResetSent),
+          duration: Duration(seconds: 10),
+        ),
+      );
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(firebaseAuthErrorMessage(e)),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    }
   }
 
   Future<void> _signInWithGoogle() async {
@@ -289,6 +352,8 @@ class _EmailForm extends StatelessWidget {
     required this.passwordController,
     required this.isLoading,
     required this.onSubmit,
+    required this.onForgotPassword,
+    this.notice,
   });
 
   final GlobalKey<FormState> formKey;
@@ -296,6 +361,10 @@ class _EmailForm extends StatelessWidget {
   final TextEditingController passwordController;
   final bool isLoading;
   final VoidCallback onSubmit;
+  final VoidCallback onForgotPassword;
+
+  /// Aviso de login recusado, abaixo do botão.
+  final Widget? notice;
 
   @override
   Widget build(BuildContext context) {
@@ -310,11 +379,7 @@ class _EmailForm extends StatelessWidget {
               controller: emailController,
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.next,
-              validator: (v) {
-                if (v == null || v.trim().isEmpty) return AppStrings.authErrorEmailInvalid;
-                if (!v.contains('@')) return AppStrings.authErrorEmailInvalid;
-                return null;
-              },
+              validator: _validateEmail,
             ),
             const SizedBox(height: 10),
             AuthTextField(
@@ -328,7 +393,13 @@ class _EmailForm extends StatelessWidget {
                 return null;
               },
             ),
-            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: isLoading ? null : onForgotPassword,
+                child: const Text(AppStrings.authForgotPassword),
+              ),
+            ),
             SizedBox(
               width: double.infinity,
               child: FilledButton(
@@ -342,9 +413,133 @@ class _EmailForm extends StatelessWidget {
                     : Text(AppStrings.authLoginWithEmail),  // ignore: prefer_const_constructors
               ),
             ),
+            if (notice != null) ...<Widget>[
+              const SizedBox(height: 12),
+              notice!,
+            ],
           ],
         ),
       ),
+    );
+  }
+}
+
+String? _validateEmail(String? v) =>
+    (v == null || !v.contains('@')) ? AppStrings.authErrorEmailInvalid : null;
+
+/// Login recusado por e-mail ou senha. O Firebase não diz qual dos dois
+/// (proteção contra enumeração de e-mail), então o app oferece as duas saídas
+/// sem afirmar que a conta não existe.
+class _CredentialErrorNotice extends StatelessWidget {
+  const _CredentialErrorNotice({
+    required this.onCreateAccount,
+    required this.onForgotPassword,
+  });
+
+  final VoidCallback onCreateAccount;
+  final VoidCallback onForgotPassword;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.error.withValues(alpha: 0.08),
+        border: Border.all(color: AppColors.error),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              AppStrings.authErrorInvalidCredential,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: AppColors.error,
+                    fontWeight: FontWeight.w600,
+                  ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton(
+            onPressed: onCreateAccount,
+            child: const Text(AppStrings.authCreateAccountWithEmail),
+          ),
+          TextButton(
+            onPressed: onForgotPassword,
+            child: const Text(AppStrings.authForgotPassword),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Confirma o e-mail do link de redefinição, ou pede um quando [email] é
+/// `null`. Devolve o e-mail a usar, ou `null` se cancelado.
+class _ResetPasswordDialog extends StatefulWidget {
+  const _ResetPasswordDialog({this.email});
+
+  final String? email;
+
+  @override
+  State<_ResetPasswordDialog> createState() => _ResetPasswordDialogState();
+}
+
+class _ResetPasswordDialogState extends State<_ResetPasswordDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _send() {
+    if (widget.email != null) return Navigator.of(context).pop(widget.email);
+    if (_formKey.currentState!.validate()) {
+      Navigator.of(context).pop(_controller.text.trim());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final String? email = widget.email;
+    return AlertDialog(
+      title: const Text(AppStrings.authForgotPassword),
+      content: email != null
+          ? Text(AppStrings.authResetConfirm(email))
+          : Form(
+              key: _formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  const Text(AppStrings.authResetAskEmail),
+                  const SizedBox(height: 12),
+                  AuthTextField(
+                    hint: AppStrings.authEmail,
+                    controller: _controller,
+                    keyboardType: TextInputType.emailAddress,
+                    textInputAction: TextInputAction.done,
+                    onFieldSubmitted: (_) => _send(),
+                    validator: _validateEmail,
+                  ),
+                ],
+              ),
+            ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text(AppStrings.commonCancel),
+        ),
+        FilledButton(
+          onPressed: _send,
+          child: const Text(AppStrings.authResetSend),
+        ),
+      ],
     );
   }
 }

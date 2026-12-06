@@ -88,6 +88,10 @@ class AuthRemoteDataSource {
     return _toAuthUser(credential.user!);
   }
 
+  /// O link do Firebase abre a página padrão dele para criar a senha nova.
+  Future<void> sendPasswordResetEmail(String email) =>
+      _auth.sendPasswordResetEmail(email: email);
+
   // ─────────────────────────────────────────────────────────────────────────
   // Cadastro manual
   // ─────────────────────────────────────────────────────────────────────────

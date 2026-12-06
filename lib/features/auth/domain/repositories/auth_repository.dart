@@ -17,6 +17,9 @@ abstract interface class AuthRepository {
     required String password,
   });
 
+  /// Envia o e-mail de redefinição de senha do Firebase para [email].
+  Future<void> sendPasswordResetEmail(String email);
+
   /// Cadastro manual: cria conta no FirebaseAuth + perfil no Firestore.
   ///
   /// [photo] é a foto de perfil já recortada, em JPEG; `null` deixa a

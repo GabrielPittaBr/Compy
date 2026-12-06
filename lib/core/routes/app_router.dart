@@ -248,7 +248,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.signup,
-        builder: (context, state) => const SignupPage(),
+        // O e-mail vem do "Criar conta com este e-mail" do login pelo
+        // `extra`, e não pela query string: assim não vai para a barra de
+        // endereço nem para o histórico na web.
+        builder: (context, state) => SignupPage(
+          initialEmail: state.extra is String ? state.extra! as String : null,
+        ),
       ),
       GoRoute(
         path: AppRoutes.username,
