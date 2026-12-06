@@ -26,6 +26,10 @@ class AuthRepositoryImpl implements AuthRepository {
       _dataSource.signInWithEmail(email: email, password: password);
 
   @override
+  Future<void> sendPasswordResetEmail(String email) =>
+      _dataSource.sendPasswordResetEmail(email);
+
+  @override
   Future<AuthUser> signUpWithEmail({
     required String name,
     required String username,

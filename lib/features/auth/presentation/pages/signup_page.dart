@@ -17,7 +17,10 @@ import '../widgets/legal_consent_fields.dart';
 /// Tela de cadastro manual — foto (opcional), Nome, Username, E-mail, Senha,
 /// data de nascimento e o aceite dos Termos (chore/lgpd).
 class SignupPage extends ConsumerStatefulWidget {
-  const SignupPage({super.key});
+  const SignupPage({super.key, this.initialEmail});
+
+  /// E-mail já digitado no login que falhou. Só ele vem preenchido.
+  final String? initialEmail;
 
   @override
   ConsumerState<SignupPage> createState() => _SignupPageState();
@@ -27,7 +30,7 @@ class _SignupPageState extends ConsumerState<SignupPage> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _usernameController = TextEditingController();
-  final _emailController = TextEditingController();
+  late final _emailController = TextEditingController(text: widget.initialEmail);
   final _passwordController = TextEditingController();
   final _birthDateController = TextEditingController();
 

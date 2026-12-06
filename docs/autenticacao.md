@@ -81,6 +81,13 @@ O campo guarda sempre uma URL, que pode ser de três tipos:
 3. `authStateProvider` (StreamProvider) emite o novo estado.
 4. `GoRouter.redirect` detecta usuário autenticado com username → vai para `/home`.
 
+#### Login recusado e "Esqueci minha senha" (#38)
+
+- Com a proteção contra enumeração de e-mail (ligada por padrão desde set/2023), o Firebase devolve `invalid-credential` tanto para "conta não existe" quanto para "senha errada". Por isso o app não afirma que a conta não existe: `user-not-found`, `wrong-password` e `invalid-credential` abrem um aviso fixo abaixo do formulário com **"Criar conta com este e-mail"** e **"Esqueci minha senha"**. O aviso some quando o e-mail ou a senha mudam. Desligar a proteção no console deixaria qualquer um descobrir se um e-mail tem conta no COMPY (LGPD), então ela fica ligada.
+- "Criar conta com este e-mail" abre `/signup` com o e-mail no `extra` do GoRouter (nunca na query string, para não ir à barra de endereço na web). Só o e-mail vem preenchido.
+- "Esqueci minha senha" também fica como link fixo abaixo da senha. Com e-mail válido no campo, só confirma; sem, pede o e-mail. Chama `AuthController.sendPasswordResetEmail` → `FirebaseAuth.sendPasswordResetEmail`. A mensagem final não diz se a conta existe, e `user-not-found` (que só aparece com a proteção desligada) conta como enviado.
+- `too-many-requests` e falta de conexão têm mensagem própria.
+
 ### B — Cadastro Manual
 
 1. Usuário acessa `/signup` (Link "Criar Conta" na LoginPage).
@@ -205,6 +212,10 @@ Em `ios/Runner/Info.plist`, adicione o `REVERSED_CLIENT_ID` que está no `Google
 firebase deploy --only storage,firestore:rules
 ```
 
+### 4. E-mail de redefinição de senha
+
+Configuração do console, não código: em Authentication → Templates → Redefinição de senha, conferir que o idioma do modelo é **português (Brasil)** e que o nome do app (remetente e assunto) é **COMPY**. O link abre a página padrão do Firebase para criar a senha nova; o app não tem tela própria para isso.
+
 ---
 
 ## Verificação End-to-End
@@ -223,6 +234,7 @@ Checklist manual:
 - [ ] Login com Google (1ª vez) sugere a foto da conta Google
 - [ ] Username duplicado → mensagem de erro
 - [ ] Login com e-mail/senha funciona
+- [ ] Senha errada mostra o aviso com "Criar conta com este e-mail" e "Esqueci minha senha"; o e-mail de redefinição chega em português
 - [ ] Login com Google (1ª vez) → tela de username → tela de esportes
 - [ ] Login com Google (conta existente) → vai direto para /home
 - [ ] Cadastro por e-mail → tela de esportes antes da Home
