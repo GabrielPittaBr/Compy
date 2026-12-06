@@ -20,7 +20,7 @@ Guidance for AI coding agents working in this repository. `CLAUDE.md` imports th
 flutter run                   # Start the app (Android/iOS device or emulator)
 flutter test                  # Run tests
 flutter pub get               # Install Dart dependencies
-flutterfire configure         # Regenerate lib/firebase_options.dart (required after cloning or changing Firebase project)
+flutterfire configure         # Regenerate lib/firebase_options.dart (only when changing Firebase project or platforms)
 dart analyze                  # Run the Dart analyzer (uses analysis_options.yaml)
 
 # Browser testing against local Auth + Firestore + Functions + Storage emulators (never touches compy-tcc data)
@@ -38,13 +38,13 @@ npm test --prefix functions                        # builds and runs the Functio
 
 ## Firebase Setup (Required Before Running)
 
-`lib/firebase_options.dart` is gitignored and must be generated before the app will connect to Firebase:
+`lib/firebase_options.dart` and `admin/lib/firebase_options.dart` are committed (they only hold the public client config of `compy-tcc`), so a fresh clone and CI build without any extra step. Regenerate them only when changing Firebase project or adding a platform:
 
 ```bash
 flutterfire configure
 ```
 
-Without it, `FirebaseService.ensureInitialized()` catches the error gracefully and the app falls back to in-memory mocks. The fallback is controlled by `kUseFirebaseRepos` in `lib/core/constants/app_flags.dart` — set it to `false` to force mock mode globally.
+If initialization fails, `FirebaseService.ensureInitialized()` catches the error gracefully and the app falls back to in-memory mocks. The fallback is controlled by `kUseFirebaseRepos` in `lib/core/constants/app_flags.dart` — set it to `false` to force mock mode globally.
 
 ## Architecture
 
@@ -68,6 +68,7 @@ Gitflow: `main` (stable) ← `develop` ← work branches. PRs target `develop`; 
 - **Branches:** `feature/`, `fix/`, `refactor/`, `chore/`, `docs/` or `style/` prefix plus a kebab-case slug, e.g. `fix/deep-link-admin-web`.
 - **Commits:** Conventional Commits written in PT-BR, lowercase and without accents, e.g. `fix: deep link do painel admin sobrevive as telas de carregamento na web`. Types: `feat`, `fix`, `refactor`, `chore`, `style`, `docs`.
 - **Local merges into `develop`:** `merge: <branch> em develop`.
+- **CI:** `.github/workflows/ci.yml` runs `dart analyze --fatal-warnings` and the tests of the app, `admin/`, `gestor/` and `functions/` on every PR to `develop`/`main`. Keep its `FLUTTER_VERSION` in step with the local Flutter. The rules tests (`tools/firestore-rules-tests/`) are not in it yet.
 - **Authorship:** commits and PRs carry only the human author — no AI `Co-Authored-By` trailer and no agent signature in messages or PR bodies.
 
 ## Caderno de campo
